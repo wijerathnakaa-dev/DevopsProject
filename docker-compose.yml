@@ -23,7 +23,7 @@ services:
     networks:
       - chaceylon-network
 
- backend:
+   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
@@ -49,7 +49,7 @@ services:
     networks:
       - chaceylon-network
 
- frontend:
+   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
