@@ -3,70 +3,13 @@ services:
     image: mysql:8.0
     container_name: chaceylon-mysql
     restart: unless-stopped
-    environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
-      MYSQL_DATABASE: ${DB_NAME:-tea_herbal_db}
-      MYSQL_USER: ${DB_USER:-chaceylon_app}
-      MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
-    ports:
-      - "127.0.0.1:3306:3306"
-    volumes:
-      - mysql_data:/var/lib/mysql
-      - ./database/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
-      - ./database/seed.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
-    healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 30s
-    networks:
-      - chaceylon-network
 
-   backend:
+  backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    image: chaceylon-backend:ci
-    container_name: chaceylon-backend
-    restart: unless-stopped
-    ports:
-      - "5000:5000"
-    environment:
-      PORT: 5000
-      NODE_ENV: production
-      DB_HOST: database
-      DB_PORT: 3306
-      DB_USER: ${DB_USER:-chaceylon_app}
-      DB_PASSWORD: ${DB_PASSWORD}
-      DB_NAME: ${DB_NAME:-tea_herbal_db}
-      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
-      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost,http://localhost:5173}
-    depends_on:
-      database:
-        condition: service_healthy
-    networks:
-      - chaceylon-network
 
-   frontend:
+  frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    image: chaceylon-frontend:ci
-    container_name: chaceylon-frontend
-    restart: unless-stopped
-    ports:
-      - "8080:80"
-    depends_on:
-      backend:
-        condition: service_healthy
-    networks:
-      - chaceylon-network
-
-networks:
-  chaceylon-network:
-    driver: bridge
-
-volumes:
-  mysql_data:
