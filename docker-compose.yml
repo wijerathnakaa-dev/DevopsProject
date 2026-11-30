@@ -23,7 +23,10 @@ services:
     networks:
       - chaceylon-network
 
-  backend:
+ backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
     image: chaceylon-backend:ci
     container_name: chaceylon-backend
     restart: unless-stopped
@@ -46,7 +49,10 @@ services:
     networks:
       - chaceylon-network
 
-  frontend:
+ frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
     image: chaceylon-frontend:ci
     container_name: chaceylon-frontend
     restart: unless-stopped
