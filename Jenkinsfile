@@ -25,63 +25,36 @@ pipeline {
                 sh '''
                     echo "Checking Jenkins agent..."
                     whoami
-
-                    echo "Checking Docker..."
                     docker --version
-                    docker context show
                     docker info | grep -i rootless
-
-                    echo "Checking Docker Compose..."
                     docker compose version
-
-                    echo "Checking Node.js inside Docker..."
-                    docker run --rm node:22-alpine node --version
-                    docker run --rm node:22-alpine npm --version
+                    terraform -v
+                    ansible --version | head -1
                 '''
             }
         }
 
         stage('Backend Dependencies') {
             steps {
-                sh '''
-                    docker run --rm \
-                    -v "$WORKSPACE/backend:/app" \
-                    -w /app \
-                    node:22-alpine npm ci
-                '''
+                sh 'docker run --rm -v "$WORKSPACE/backend:/app" -w /app node:22-alpine npm ci'
             }
         }
 
         stage('Frontend Dependencies') {
             steps {
-                sh '''
-                    docker run --rm \
-                    -v "$WORKSPACE/frontend:/app" \
-                    -w /app \
-                    node:22-alpine npm ci
-                '''
+                sh 'docker run --rm -v "$WORKSPACE/frontend:/app" -w /app node:22-alpine npm ci'
             }
         }
 
         stage('Frontend Lint') {
             steps {
-                sh '''
-                    docker run --rm \
-                    -v "$WORKSPACE/frontend:/app" \
-                    -w /app \
-                    node:22-alpine npm run lint
-                '''
+                sh 'docker run --rm -v "$WORKSPACE/frontend:/app" -w /app node:22-alpine npm run lint'
             }
         }
 
         stage('Frontend Build') {
             steps {
-                sh '''
-                    docker run --rm \
-                    -v "$WORKSPACE/frontend:/app" \
-                    -w /app \
-                    node:22-alpine npm run build
-                '''
+                sh 'docker run --rm -v "$WORKSPACE/frontend:/app" -w /app node:22-alpine npm run build'
             }
         }
 
@@ -112,12 +85,41 @@ pipeline {
                                  passwordVariable: 'DH_TOKEN')]) {
                     sh '''
                         echo "$DH_TOKEN" | docker login -u "$DH_USER" --password-stdin
-
                         docker push $BACKEND_IMAGE:$IMAGE_TAG
                         docker push $BACKEND_IMAGE:latest
-
                         docker push $FRONTEND_IMAGE:$IMAGE_TAG
                         docker push $FRONTEND_IMAGE:latest
+                    '''
+                }
+            }
+        }
+
+        // ================= CD PART =================
+
+        stage('Terraform: Create Azure VM') {
+            steps {
+                dir('terraform') {
+                    sh '''
+                        terraform init -input=false
+                        terraform apply -auto-approve -input=false -parallelism=1
+                    '''
+                }
+            }
+        }
+
+        stage('Ansible: Deploy to Azure VM') {
+            steps {
+                script {
+                    env.VM_IP = sh(script: 'terraform -chdir=terraform output -raw public_ip',
+                                   returnStdout: true).trim()
+                }
+                withCredentials([file(credentialsId: 'chaceylon-env', variable: 'ENV_FILE')]) {
+                    sh '''
+                        export ANSIBLE_HOST_KEY_CHECKING=False
+                        ansible-playbook -i "$VM_IP," -u azureuser \
+                          --private-key ~/.ssh/chaceylon_key \
+                          -e "env_file=$ENV_FILE image_tag=$IMAGE_TAG" \
+                          ansible/deploy.yml
                     '''
                 }
             }
@@ -126,10 +128,10 @@ pipeline {
 
     post {
         success {
-            echo 'Chaceylon pipeline completed! Images are on Docker Hub.'
+            echo "Deployed! Website: http://${env.VM_IP}"
         }
         failure {
-            echo 'Chaceylon pipeline failed. Check Console Output.'
+            echo 'Pipeline failed. Check Console Output.'
         }
         always {
             sh 'docker logout || true'
