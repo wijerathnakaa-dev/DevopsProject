@@ -94,7 +94,6 @@ export default function Navbar() {
               title="REST API connection status"
             >
               <div className="api-status-dot" />
-              <span>{backendStatus.online ? 'Live API' : 'Local Demo'}</span>
             </div>
 
             {/* Shopping Cart Button */}
