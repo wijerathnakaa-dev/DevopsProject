@@ -50,7 +50,7 @@ export default function Home() {
 
             <h1 className="hero-title">
               Nature's Blend <br />
-              <span className="accent">for Modern Living.</span>
+              <span className="accent">for Modern Living.1</span>
             </h1>
 
             <p className="hero-description">
