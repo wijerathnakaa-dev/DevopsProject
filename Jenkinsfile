@@ -3,6 +3,11 @@ pipeline {
 
     options {
         timestamps()
+        disableConcurrentBuilds()
+    }
+
+    triggers {
+        pollSCM('* * * * *')
     }
 
     environment {
@@ -96,23 +101,28 @@ pipeline {
 
         // ================= CD PART =================
 
-        stage('Terraform: Create Azure VM') {
-            steps {
-                dir('terraform') {
-                    sh '''
-                        terraform init -input=false
-                        terraform apply -auto-approve -input=false -parallelism=1
-                    '''
-                }
-            }
+       stage('Terraform: Read existing Azure VM') {
+    steps {
+        dir('terraform') {
+            sh 'terraform init -input=false'
         }
+
+        script {
+            env.VM_IP = sh(
+                script: 'terraform -chdir=terraform output -raw public_ip',
+                returnStdout: true
+            ).trim()
+        }
+    }
+}
 
         stage('Ansible: Deploy to Azure VM') {
             steps {
-                script {
-                    env.VM_IP = sh(script: 'terraform -chdir=terraform output -raw public_ip',
-                                   returnStdout: true).trim()
-                }
+               script {
+    if (env.VM_IP != '20.214.183.24') {
+        error('Unexpected Azure IP. Deployment stopped.')
+    }
+}
                 withCredentials([file(credentialsId: 'chaceylon-env', variable: 'ENV_FILE')]) {
                     sh '''
                         export ANSIBLE_HOST_KEY_CHECKING=False
